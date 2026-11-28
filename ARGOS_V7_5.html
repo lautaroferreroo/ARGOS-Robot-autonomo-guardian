@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARGOS · V7.5</title>
+<style>
+  :root { --cy: #00f3ff; --bg: #05070a; --line: #1a2332; }
+  body { margin: 0; background: var(--bg); color: #d7f3fa; font-family: "Segoe UI", monospace; overflow: hidden; }
+  body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: linear-gradient(rgba(0,243,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,243,255,.04) 1px, transparent 1px);
+    background-size: 40px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; border-bottom: 2px solid var(--line); background: rgba(5,7,10,.9); z-index: 10; position: relative; }
+  .logo { font-size: 22px; font-weight: 900; letter-spacing: 5px; color: #fff; text-shadow: 0 0 15px var(--cy); }
+  button { padding: 9px 14px; font-size: 12px; font-weight: bold; cursor: pointer; color: #020408; background: var(--cy); border: none; border-radius: 6px; }
+  button:active { background: #fff; }
+  #canvas-wrap { position: relative; width: 100vw; height: calc(100vh - 100px); }
+  #c { display: block; width: 100%; height: 100%; }
+
+  #hud { position: absolute; bottom: 15px; left: 15px; background: rgba(10,13,18,.88); padding: 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--cy); z-index: 10; }
+  .metric { font-size: 14px; margin: 4px 0; display: flex; justify-content: space-between; width: 170px; }
+  .metric b { color: var(--cy); }
+
+  #controls { position: absolute; bottom: 15px; right: 15px; z-index: 10; display: grid; grid-template-columns: repeat(3, 48px); gap: 8px; }
+  .ctrl-btn { width: 48px; height: 48px; font-size: 18px; display: flex; align-items: center; justify-content: center; background: rgba(10,13,18,.88); color: var(--cy); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .ctrl-btn:active { background: var(--cy); color: #000; }
+  .empty { visibility: hidden; }
+  .btn-wide { grid-column: span 3; width: 100%; }
+
+  #rec { position: absolute; top: 10px; left: 10px; width: 360px; max-height: calc(100% - 220px); overflow: auto; z-index: 10;
+    background: rgba(10,13,18,.9); padding: 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid #ff0040; font-size: 12px; }
+  #rec .rec-title { font-weight: 900; letter-spacing: 2px; color: #fff; margin-bottom: 6px; }
+  #rec .rec-row { display: flex; gap: 6px; margin: 6px 0; align-items: center; flex-wrap: wrap; }
+  #rec button { padding: 6px 10px; font-size: 11px; }
+  #rec pre { margin: 4px 0; padding: 6px; background: #05070a; border: 1px solid var(--line); border-radius: 6px; font-size: 10px; line-height: 1.4; max-height: 120px; overflow: auto; white-space: pre; color: #9fe9f2; }
+  #rec #log { color: #8b9aa6; max-height: 70px; }
+  #rec input[type=file] { font-size: 10px; max-width: 140px; }
+
+  #radar-box { position: absolute; top: 10px; right: 15px; background: rgba(10,13,18,.92); padding: 12px; border-radius: 14px; border: 1px solid var(--line); border-right: 4px solid #00ff88; z-index: 10; text-align: center; }
+  #radar-title { font-size: 12px; font-weight: 900; letter-spacing: 2px; color: #00ff88; margin-bottom: 8px; }
+  #cRadar { display: block; background: #020508; border-radius: 8px; border: 1px solid var(--line); margin: 0 auto; }
+  #bRadarToggle { margin-top: 10px; width: 100%; background: #00ff88; color: #000; font-weight: bold; padding: 8px; font-size: 12px; cursor: pointer; border: none; border-radius: 6px; }
+  #bRadarToggle:active { background: #fff; }
+
+  /* ====== PANEL SENSORES (NUEVO) ====== */
+  #sensores {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,13,18,.92);
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    border-top: 4px solid #00d4ff;
+    z-index: 10;
+    display: flex;
+    gap: 14px;
+    align-items: stretch;
+    font-size: 12px;
+    max-width: 92vw;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .sensor-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 56px;
+    gap: 2px;
+  }
+  .sensor-label {
+    font-size: 9px;
+    color: #8b9aa6;
+    letter-spacing: 1px;
+    font-weight: bold;
+  }
+  .sensor-value {
+    font-size: 13px;
+    color: #00d4ff;
+    font-weight: bold;
+    font-family: monospace;
+    white-space: nowrap;
+  }
+  .sensor-bar {
+    width: 50px;
+    height: 4px;
+    background: #0a1018;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .sensor-fill {
+    height: 100%;
+    background: #00ff88;
+    width: 0%;
+    transition: width .3s, background .3s;
+  }
+  .led-indicator {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #111;
+    border: 1px solid #333;
+    box-shadow: 0 0 0 transparent;
+    transition: background .2s, box-shadow .2s;
+  }
+  .mini-btn {
+    padding: 4px 8px;
+    font-size: 9px;
+    background: #00d4ff;
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+  .mini-btn:active { background: #fff; }
+  .sensor-bar { position: relative; }
+  .tick-gas { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.55); }
+  /* ====== FIN PANEL SENSORES ====== */
+
+  [hidden] { display: none !important; }
+  /* ====== ALARMA DE GAS ====== */
+  #gasAviso { position: absolute; top: 96px; left: 50%; transform: translateX(-50%); z-index: 30;
+    padding: 8px 18px; border-radius: 10px; font-weight: 900; letter-spacing: 2px; font-size: 13px;
+    background: rgba(255,212,0,.15); color: #ffd400; border: 1px solid #ffd400; box-shadow: 0 0 18px rgba(255,212,0,.35); }
+  #gasGrande { position: absolute; inset: 0; z-index: 25; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+  #gasGrande .cartel { pointer-events: auto; text-align: center; padding: 22px 36px; border-radius: 16px; background: rgba(10,6,4,.88);
+    border: 3px solid var(--gc); box-shadow: 0 0 60px var(--gc); color: #fff; }
+  #gasGrande .cartel h2 { margin: 0 0 6px; font-size: 34px; letter-spacing: 6px; color: var(--gc); text-shadow: 0 0 20px var(--gc); }
+  #gasGrande .cartel p { margin: 0 0 12px; font-size: 14px; letter-spacing: 1px; color: #f1d9d0; }
+  #gasGrande .cartel button { background: var(--gc); color: #000; }
+  #gasGrande.alto  { --gc: #ff8a00; box-shadow: inset 0 0 120px rgba(255,138,0,.55); animation: latidoA 1.4s ease-in-out infinite; }
+  #gasGrande.extremo { --gc: #ff1030; box-shadow: inset 0 0 200px rgba(255,16,48,.8); animation: latidoE .6s ease-in-out infinite; }
+  @keyframes latidoA { 50% { box-shadow: inset 0 0 60px rgba(255,138,0,.25); } }
+  @keyframes latidoE { 50% { box-shadow: inset 0 0 90px rgba(255,16,48,.35); background: rgba(255,0,30,.08); } }
+  @media (prefers-reduced-motion: reduce) { #gasGrande.alto, #gasGrande.extremo { animation: none; } }
+  /* ====== FIN ALARMA DE GAS ====== */
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+<header>
+  <div class="logo">ARGOS · V7.5</div>
+  <button id="btn">CONECTAR BLUETOOTH (9600)</button>
+</header>
+
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+
+  <div id="sensores">
+    <div class="sensor-item">
+      <span class="sensor-label">AIRE</span>
+      <span class="sensor-value" id="val-mq">-</span>
+      <div class="sensor-bar"><div class="sensor-fill" id="bar-mq"></div>
+        <i class="tick-gas" style="left:34.2%"></i><i class="tick-gas" style="left:48.9%"></i><i class="tick-gas" style="left:63.5%"></i></div>
+    </div>
+    <div class="sensor-item">
+      <span class="sensor-label">TEMP</span>
+      <span class="sensor-value" id="val-temp">-</span>
+    </div>
+    <div class="sensor-item">
+      <span class="sensor-label">HUM</span>
+      <span class="sensor-value" id="val-hum">-</span>
+    </div>
+    <div class="sensor-item">
+      <span class="sensor-label">PIR</span>
+      <span class="sensor-value" id="val-pir">-</span>
+    </div>
+    <div class="sensor-item">
+      <span class="sensor-label">LED</span>
+      <div class="led-indicator" id="led-rgb"></div>
+      <button class="mini-btn" id="bLed">L</button>
+    </div>
+    <div class="sensor-item">
+      <span class="sensor-label">BUZZ</span>
+      <span class="sensor-value" id="val-buzz">-</span>
+      <button class="mini-btn" id="bBuzz">Z</button>
+    </div>
+  </div>
+
+  <div id="gasAviso" hidden>⚠ GAS · PELIGROSIDAD MEDIA · <span id="gasAvisoVal">-</span></div>
+  <div id="gasGrande" hidden>
+    <div class="cartel">
+      <h2 id="gasTitulo">ALERTA DE GAS</h2>
+      <p id="gasTexto">-</p>
+      <button id="bSilenciar">SILENCIAR SIRENA DE LA PC</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="metric">PITCH: <b id="val-p">0.0°</b></div>
+    <div class="metric">ROLL: <b id="val-r">0.0°</b></div>
+    <div class="metric">YAW: <b id="val-y">0.0°</b></div>
+    <hr style="border-color:var(--line)">
+    <div class="metric">MOT IZQ: <b id="val-vi">0</b></div>
+    <div class="metric">MOT DER: <b id="val-vd">0</b></div>
+    <div class="metric">ESTADO: <b id="val-st">-</b></div>
+  </div>
+
+  <div id="rec">
+    <div class="rec-title">GRABAR Y REPETIR</div>
+    <div class="rec-row">
+      <button id="bGrabar" style="background:#ff0040;color:#fff">● GRABAR</button>
+      <button id="bParar">■ PARAR</button>
+      <button id="bPatrulla" style="background:#ff9900;color:#000">● PATRULLA RADAR (U)</button>
+    </div>
+    <pre id="lista">(sin datos)</pre>
+    <div class="rec-row">
+      <label>Giros: <select id="selPaso">
+        <option value="90" selected>redondear a 90°</option>
+        <option value="45">redondear a 45°</option>
+        <option value="0">exactos como los grabé</option>
+      </select></label>
+      <label><input type="checkbox" id="chkEsc" checked> auto-escala</label>
+    </div>
+    <div class="rec-row">
+      <button id="bCalQ" style="background:#ffd400;color:#000">⟳ CALIBRAR GIRO (Q)</button>
+      <span id="escInfo" style="color:#8b9aa6">escala: -</span>
+    </div>
+    <div class="rec-title" style="margin-top:6px">PROGRAMA OPTIMIZADO</div>
+    <pre id="prog">(se arma al grabar)</pre>
+    <div class="rec-row">
+      <button id="bEnviar" style="background:#00ff88">ENVIAR AL ROBOT</button>
+      <button id="bGuardar">GUARDAR</button>
+      <button id="bCargar">CARGAR</button>
+      <input type="file" id="bArchivo" accept=".json">
+    </div>
+    <pre id="log"></pre>
+  </div>
+
+  <div id="radar-box">
+    <div id="radar-title">SONAR RADAR 180° (MAX 1.5m)</div>
+    <canvas id="cRadar" width="300" height="172"></canvas>
+    <button id="bRadarToggle">SERVO ON/OFF (K)</button>
+  </div>
+
+  <div id="controls">
+    <div class="empty"></div>
+    <div class="ctrl-btn" data-c="W">▲</div>
+    <div class="empty"></div>
+    <div class="ctrl-btn" data-c="A">◀</div>
+    <div class="ctrl-btn" data-c="S">▼</div>
+    <div class="ctrl-btn" data-c="D">▶</div>
+    <div class="ctrl-btn btn-wide" data-c="X" style="color: #ff0040; border-color: #ff0040;">STOP (X)</div>
+    <div class="ctrl-btn btn-wide" data-c="I" style="color: #00ff88; border-color: #00ff88;">REPETIR (I)</div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let P=0, R=0, Y=0, tP=0, tR=0, tY=0, lastF=0;
+
+// ---------- ESCENA THREE.JS: ARGOS tal como es (carcasa 130×90×80 mm) ----------
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.fog = new THREE.Fog(0x05070a, 14, 34);
+const cam=new THREE.PerspectiveCamera(42, 1, 0.1, 100); cam.position.set(6.2, 4.6, 7.2);
+
+// luces: ambiente frío + luz principal con sombra + contraluz cian
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x0c1014, 0.45));
+const luz=new THREE.DirectionalLight(0xffffff, 1.15); luz.position.set(5, 9, 6); luz.castShadow = true;
+luz.shadow.mapSize.set(2048, 2048); Object.assign(luz.shadow.camera, {left:-5, right:5, top:5, bottom:-5, near:1, far:30});
+scene.add(luz);
+const contra=new THREE.DirectionalLight(0x7fdfff, 0.15); contra.position.set(-6, 4, -6); scene.add(contra);
+
+// piso: mesa oscura con grilla de 10 cm (1 unidad = 50 mm)
+const piso=new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({color:0x0a0e13, roughness:0.85}));
+piso.rotation.x = -Math.PI/2; piso.receiveShadow = true; scene.add(piso);
+const grilla=new THREE.GridHelper(40, 20, 0x1d3344, 0x101c26); grilla.position.y = 0.002; scene.add(grilla);
+
+const robot=new THREE.Group(); scene.add(robot);
+const M = new THREE.Group(); M.scale.setScalar(0.02); robot.add(M);   // el modelo se arma en milímetros
+
+// ----- materiales
+function texturaCapas(){   // líneas de impresión 3D de la carcasa
+  const c=document.createElement('canvas'); c.width=8; c.height=256; const g=c.getContext('2d');
+  for(let y=0;y<256;y+=4){ g.fillStyle = y%8 ? '#808080' : '#5a5a5a'; g.fillRect(0,y,8,4); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(1, 6); return t;
+}
+const capas = texturaCapas();
+const mPLA   = new THREE.MeshStandardMaterial({color:0x1c1d20, roughness:0.62, metalness:0.05, bumpMap:capas, bumpScale:0.35});
+const mHueco = new THREE.MeshStandardMaterial({color:0x020203, roughness:1});
+const mAzul  = new THREE.MeshStandardMaterial({color:0x1597e5, roughness:0.5, metalness:0.3});
+const mGoma  = new THREE.MeshStandardMaterial({color:0x121212, roughness:0.95});
+const mRueda = new THREE.MeshStandardMaterial({color:0x2a2c30, roughness:0.6, metalness:0.3});
+const mAcero = new THREE.MeshStandardMaterial({color:0xc9ced6, roughness:0.25, metalness:0.95});
+const mBronce= new THREE.MeshStandardMaterial({color:0xc9a23a, roughness:0.3, metalness:0.9});
+const mPila  = new THREE.MeshStandardMaterial({color:0xc4161c, roughness:0.35, metalness:0.2});
+const mPCB   = new THREE.MeshStandardMaterial({color:0x1f4fd1, roughness:0.45});
+const mShield= new THREE.MeshStandardMaterial({color:0xe8b81a, roughness:0.45});
+const mPlaca = new THREE.MeshStandardMaterial({color:0xb9bec6, roughness:0.55, metalness:0.1});
+const mNegro = new THREE.MeshStandardMaterial({color:0x0c0c0d, roughness:0.5});
+const mLedRojo = new THREE.MeshStandardMaterial({color:0xff2a2a, emissive:0xff1010, emissiveIntensity:2.2});
+const mLedRGB  = new THREE.MeshStandardMaterial({color:0x222222, emissive:0x000000, emissiveIntensity:2.5});
+// los colores se eligieron en sRGB: pasarlos a lineal para que el negro se vea negro
+[mPLA,mHueco,mAzul,mGoma,mRueda,mAcero,mBronce,mPila,mPCB,mShield,mPlaca,mNegro,mLedRojo,mLedRGB].forEach(m => { m.color.convertSRGBToLinear(); m.emissive.convertSRGBToLinear(); });
+// ventana: interior visto desde afuera (shield amarillo, borneras, cables y LED)
+function texturaVentana(){
+  const c=document.createElement('canvas'); c.width=320; c.height=144; const g=c.getContext('2d');
+  g.fillStyle='#050506'; g.fillRect(0,0,320,144);
+  const gr=g.createLinearGradient(0,20,0,140); gr.addColorStop(0,'#f0c020'); gr.addColorStop(1,'#a87c0a');
+  g.fillStyle=gr; g.fillRect(18,22,284,104);
+  g.fillStyle='#111'; for(let i=0;i<9;i++){ g.fillRect(30+i*30,30,20,26); g.fillStyle='#1a1a1a'; g.fillRect(34+i*30,34,12,8); g.fillStyle='#111'; }
+  [['#2bd14a',40],['#e23b2b',70],['#2b6be2',110],['#f08a1a',150]].forEach(([col,x])=>{ g.strokeStyle=col; g.lineWidth=5; g.beginPath(); g.moveTo(x,144); g.bezierCurveTo(x+10,110,x+40,96,x+70,70); g.stroke(); });
+  g.fillStyle='#0a0a0a'; g.fillRect(200,80,70,30);
+  const r=g.createRadialGradient(250,104,1,250,104,30); r.addColorStop(0,'rgba(255,60,40,1)'); r.addColorStop(1,'rgba(255,0,0,0)');
+  g.fillStyle=r; g.fillRect(210,70,80,60);
+  g.strokeStyle='#000'; g.lineWidth=10; g.strokeRect(5,5,310,134);
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding; return t;
+}
+const texVentana = texturaVentana();
+const mVentana = new THREE.MeshStandardMaterial({map:texVentana, emissive:0xffffff, emissiveMap:texVentana, emissiveIntensity:0.35, roughness:0.9});
+
+function caja(w,h,d,mat,x,y,z,padre=M){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; padre.add(m); return m; }
+function cil(r,l,mat,x,y,z,eje='x',padre=M,seg=24){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,seg),mat);
+  if(eje==='x') m.rotation.z=Math.PI/2; if(eje==='z') m.rotation.x=Math.PI/2; m.position.set(x,y,z); m.castShadow=m.receiveShadow=true; padre.add(m); return m; }
+
+// ----- orugas (correa de goma con tacos) + ruedas
+function estadio(L, r, cx, cy){ const s=new THREE.Shape(); const a=L/2;
+  s.moveTo(-a, cy-r); s.lineTo(a, cy-r); s.absarc(a, cy, r, -Math.PI/2, Math.PI/2, false);
+  s.lineTo(-a, cy+r); s.absarc(-a, cy, r, Math.PI/2, 3*Math.PI/2, false); return s; }
+[-1, 1].forEach(lado => {
+  const ancho = 34, xc = lado * 66;
+  const sh = estadio(122, 25, 0, 25); sh.holes.push(estadio(122, 19, 0, 25));
+  const correa = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, {depth:ancho, bevelEnabled:false, curveSegments:24}), mGoma);
+  correa.rotation.y = -Math.PI/2; correa.position.set(xc + ancho/2, 0, 0); correa.castShadow = correa.receiveShadow = true; M.add(correa);
+  // tacos alrededor de la correa
+  const n = 44, per = 2*122 + 2*Math.PI*25, tacos = new THREE.InstancedMesh(new THREE.BoxGeometry(ancho, 4, 5.5), mGoma, n);
+  const o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    let d = i * per / n, z, y, ang;
+    if (d < 122) { z = -61 + d; y = -1.5; ang = 0; }
+    else if ((d -= 122) < Math.PI*25) { const t = d/25 - Math.PI/2; z = 61 + 26.5*Math.cos(t); y = 25 + 26.5*Math.sin(t); ang = t + Math.PI/2; }
+    else if ((d -= Math.PI*25) < 122) { z = 61 - d; y = 51.5; ang = Math.PI; }
+    else { d -= 122; const t = d/25 + Math.PI/2; z = -61 + 26.5*Math.cos(t); y = 25 + 26.5*Math.sin(t); ang = t + Math.PI/2; }
+    o.position.set(xc, y, z); o.rotation.set(-ang, 0, 0); o.updateMatrix(); tacos.setMatrixAt(i, o.matrix);
+  }
+  tacos.castShadow = true; M.add(tacos);
+  [-61, 61].forEach(z => { cil(20, ancho - 4, mRueda, xc, 25, z); cil(7, ancho + 2, mAcero, xc, 25, z); });   // ruedas motriz y tensora
+  [-22, 22].forEach(z => cil(12, ancho - 6, mRueda, xc, 17, z));                                           // ruedas de apoyo
+  caja(4, 22, 140, mAzul, lado * 47, 30, 0);                                                                // larguero de aluminio
+});
+// chasis, motores y portapilas
+caja(98, 4, 128, mAzul, 0, 40, 0);
+[-1, 1].forEach(l => { cil(12, 40, mAcero, l*24, 26, -46); caja(14, 26, 22, mAzul, l*40, 28, -46); });
+caja(52, 10, 72, mNegro, 0, 47, 8);
+[-1, 1].forEach(l => cil(9.2, 66, mPila, l*12, 59, 8, 'z'));
+// separadores de bronce y placa clara bajo la carcasa
+[[-40,-52],[40,-52],[-40,52],[40,52]].forEach(([x,z]) => cil(2.6, 36, mBronce, x, 60, z, 'y'));
+caja(86, 2.5, 126, mPlaca, 0, 79.5, 0);
+
+// ----- carcasa negra 130 (largo) × 90 (ancho) × 80 (alto), bordes redondeados
+const Y0 = 81, ALTO = 80, LARGO = 130, ANCHO = 90;
+(function(){
+  const s=new THREE.Shape(), w=ANCHO/2, d=LARGO/2, r=9;
+  s.moveTo(-w+r,-d); s.lineTo(w-r,-d); s.quadraticCurveTo(w,-d,w,-d+r); s.lineTo(w,d-r); s.quadraticCurveTo(w,d,w-r,d);
+  s.lineTo(-w+r,d); s.quadraticCurveTo(-w,d,-w,d-r); s.lineTo(-w,-d+r); s.quadraticCurveTo(-w,-d,-w+r,-d);
+  const g=new THREE.ExtrudeGeometry(s,{depth:ALTO-3, bevelEnabled:true, bevelThickness:1.5, bevelSize:1.5, bevelSegments:2, curveSegments:8});
+  const m=new THREE.Mesh(g,mPLA); m.rotation.x=-Math.PI/2; m.position.y=Y0+1.5; m.castShadow=m.receiveShadow=true; M.add(m);
+})();
+const ZF = LARGO/2 + 1.6, XL = ANCHO/2 + 1.6, YT = Y0 + ALTO + 1.5;
+// ranuras de ventilación
+for (let i = -3; i <= 3; i++) caja(4.5, 20, 0.6, mHueco, i*9, Y0+48, ZF);                    // frente
+[-1, 1].forEach(l => {
+  for (let i = 0; i < 5; i++) caja(0.6, 16, 4, mHueco, l*XL, Y0+56, 20 + i*8);              // costados, arriba adelante
+  // ventana: se ve el shield amarillo con sus cables y el LED
+  const v = new THREE.Mesh(new THREE.PlaneGeometry(56, 25), mVentana);
+  v.rotation.y = l * Math.PI/2; v.position.set(l*(XL+0.15), Y0+26, -4); M.add(v);
+});
+const ledRojo = new THREE.Mesh(new THREE.SphereGeometry(1.8, 12, 8), mLedRojo); ledRojo.position.set(XL+0.6, Y0+20, 12); M.add(ledRojo);
+const ledRGB  = new THREE.Mesh(new THREE.SphereGeometry(2.6, 14, 10), mLedRGB);  ledRGB.position.set(-(XL+0.8), Y0+20, 10); M.add(ledRGB);
+const luzLed = new THREE.PointLight(0xff2020, 0.5, 1.6); luzLed.position.set(1.05, 2.0, 0.24); robot.add(luzLed);
+// atrás: ventana y agujero redondo
+caja(50, 22, 0.6, mHueco, 6, Y0+28, -ZF); cil(5, 0.6, mHueco, -28, Y0+50, -ZF, 'z');
+// "ARGOS" grabado abajo en el costado derecho
+(function(){
+  const c=document.createElement('canvas'); c.width=256; c.height=64; const g=c.getContext('2d');
+  g.font='bold 44px Arial'; g.fillStyle='#55575c'; g.textBaseline='middle'; g.fillText('ARGOS', 8, 34);
+  const t=new THREE.CanvasTexture(c); t.encoding=THREE.sRGBEncoding;
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(40, 10), new THREE.MeshStandardMaterial({map:t, transparent:true, roughness:0.8}));
+  p.rotation.y=-Math.PI/2; p.position.set(-XL-0.1, Y0+8, -40); M.add(p);
+})();
+// tapa: agujeros de sensores
+[[18,-12],[-14,18]].forEach(([x,z]) => { const d=cil(6, 0.6, mHueco, x, YT, z, 'y'); });
+
+// ----- torre del MPU (columna negra con la placa azul arriba)
+caja(16, 46, 16, mPLA, -28, YT + 23, -40);
+caja(26, 2, 16, mPCB, -28, YT + 47, -40); caja(4, 1.2, 4, mNegro, -28, YT + 48.5, -40);
+caja(2.4, 6, 14, mBronce, -40, YT + 48, -40);
+
+// ----- servo SG90 + sonar HC-SR04 (torretaSonar gira con el radar)
+caja(12, 22, 23, mPCB, 0, YT + 11, 46);
+const torretaSonar = new THREE.Group(); torretaSonar.position.set(0, (YT + 24) * 0.02, 46 * 0.02); robot.add(torretaSonar);
+const T = new THREE.Group(); T.scale.setScalar(0.02); torretaSonar.add(T);
+cil(4, 4, mAcero, 0, 1, 0, 'y', T);
+caja(45, 20, 1.6, mPCB, 0, 13, 4, T);
+[-13, 13].forEach(x => { cil(8, 12, mAcero, x, 13, 11, 'z', T); cil(6, 12.4, mNegro, x, 13, 11, 'z', T); });
+caja(9, 4, 3, mAcero, 0, 20, 6, T);
+// haz del sonar (se estira con la distancia medida)
+const mHaz = new THREE.MeshBasicMaterial({color:0x00ff88, transparent:true, opacity:0.16, depthWrite:false});
+const haz = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1, 24, 1, true), mHaz);
+haz.rotation.x = -Math.PI/2; haz.position.set(0, 0.26, 0.5); torretaSonar.add(haz);
+// cable del servo (marrón, rojo, naranja)
+['#5a3a22', '#c41e1e', '#ff8a1a'].forEach((col, i) => {
+  const c = new THREE.CatmullRomCurve3([[6,YT+18,40+i*1.2],[16,YT+30,30],[26,YT+22,18],[30,YT+2,8]].map(p => new THREE.Vector3(p[0]+i*1.4, p[1], p[2])));
+  const m = new THREE.Mesh(new THREE.TubeGeometry(c, 30, 0.9, 6, false), new THREE.MeshStandardMaterial({color:col, roughness:0.5}));
+  m.castShadow = true; M.add(m);
+});
+M.traverse(o => { if (o.isMesh) o.castShadow = true; });
+
+// ----- cámara orbitable (si carga OrbitControls) y render
+let controles = null;
+if (THREE.OrbitControls) {
+  controles = new THREE.OrbitControls(cam, canvas);
+  controles.target.set(0, 1.9, 0); controles.enableDamping = true; controles.minDistance = 4; controles.maxDistance = 22;
+  controles.maxPolarAngle = Math.PI * 0.49;
+} else cam.lookAt(0, 1.9, 0);
+
+function resize(){ renderer.setSize(innerWidth, canvas.clientHeight, false); cam.aspect=innerWidth/canvas.clientHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// color del LED RGB del modelo según la telemetría S
+function ledModelo(r, g, b){
+  const c = new THREE.Color(r ? 1 : 0, g ? 1 : 0, b ? 1 : 0);
+  mLedRGB.emissive.copy(c); mLedRGB.color.set(r||g||b ? c : new THREE.Color(0x222222));
+}
+// largo del haz según la última distancia del radar (máx. 1.5 m)
+function hazSonar(dist){
+  const L = 1.2 + 4.8 * Math.min(dist, 150) / 150;
+  haz.scale.set(L * 0.22, L, L * 0.22); haz.position.z = 0.4 + L / 2;
+  mHaz.color.set(dist < 40 ? 0xff0040 : 0x00ff88);
+}
+
+function applyRotation(now){
+  const dt = Math.min(0.05, (now - lastF)/1000 || 0.016); lastF = now;
+  const k = 1 - Math.exp(-dt*12); P += (tP - P)*k; R += (tR - R)*k;
+  let dY = tY - Y; while(dY > 180) dY -= 360; while(dY < -180) dY += 360; Y += dY * k;
+  robot.rotation.set(P * Math.PI/180, -Y * Math.PI/180, -R * Math.PI/180);
+  mLedRojo.emissiveIntensity = 1.8 + 0.6 * Math.sin(now / 300);
+  // alarma de gas: la carcasa se tiñe (naranja en ALTO, rojo latiendo en EXTREMO)
+  if (nivelGasWeb >= 2) { const f = nivelGasWeb === 3 ? 0.5 + 0.5 * Math.sin(now / 95) : 0.35;
+    mPLA.emissive.setRGB(nivelGasWeb === 3 ? 0.55 * f : 0.4 * f, nivelGasWeb === 3 ? 0 : 0.12 * f, 0); }
+  else mPLA.emissive.setRGB(0, 0, 0);
+  if (controles) controles.update();
+  renderer.render(scene, cam); requestAnimationFrame(applyRotation);
+} requestAnimationFrame(applyRotation);
+
+// ---------- RADAR 180° ----------
+// Mismo rango que el firmware V7.3: servo de 0° a 180°, 90° = frente, más de 90° = izquierda.
+const SERVO_MIN = 0, SERVO_MAX = 180, SERVO_CENTRO = 90;
+const cR = $('cRadar'); const ctxR = cR.getContext('2d');
+const radarData = {};
+let curAngle = SERVO_CENTRO;
+
+// ángulo del servo -> punto en pantalla (frente hacia arriba, izquierda a la izquierda)
+function radarXY(deg, frac, cx, cy, r){
+  const rel = (deg - SERVO_CENTRO) * Math.PI / 180;
+  return [cx - frac * r * Math.sin(rel), cy - frac * r * Math.cos(rel)];
+}
+
+function dibujarRadar(){
+  const w = cR.width, h = cR.height;
+  const cx = w / 2, cy = h - 16, r = Math.min(w / 2 - 26, h - 30);
+  const MAX_DIST = 150.0;
+  ctxR.clearRect(0, 0, w, h);
+
+  // anillos de distancia
+  ctxR.strokeStyle = 'rgba(0,255,136,0.25)'; ctxR.lineWidth = 1;
+  ctxR.font = '8px monospace'; ctxR.fillStyle = 'rgba(0,255,136,0.5)';
+  [0.333, 0.666, 1.0].forEach(f => {
+    ctxR.beginPath(); ctxR.arc(cx, cy, r * f, Math.PI, 2 * Math.PI); ctxR.stroke();
+    ctxR.fillText((f * MAX_DIST).toFixed(0), cx + 3, cy - r * f + 9);
+  });
+  // radios cada 30° con su ángulo de servo
+  for (let deg = SERVO_MIN; deg <= SERVO_MAX; deg += 30) {
+    const [x, y] = radarXY(deg, 1, cx, cy, r), [lx, ly] = radarXY(deg, 1.07, cx, cy, r);
+    ctxR.strokeStyle = deg === SERVO_CENTRO ? 'rgba(0,255,136,0.45)' : 'rgba(0,255,136,0.18)';
+    ctxR.beginPath(); ctxR.moveTo(cx, cy); ctxR.lineTo(x, y); ctxR.stroke();
+    if (deg === SERVO_CENTRO) continue;                       // el frente ya tiene su rótulo
+    const borde = deg === SERVO_MIN || deg === SERVO_MAX;
+    ctxR.textAlign = borde ? (deg === SERVO_MIN ? 'right' : 'left') : 'center';
+    ctxR.fillText(deg + '°', borde ? x + (deg === SERVO_MIN ? -3 : 3) : lx, borde ? cy - 3 : ly + 3);
+  }
+  ctxR.textAlign = 'left';  ctxR.fillStyle = 'rgba(215,243,250,0.6)'; ctxR.font = 'bold 8px monospace';
+  ctxR.fillText('IZQ', 4, cy + 12);
+  ctxR.textAlign = 'right'; ctxR.fillText('DER', w - 4, cy + 12);
+  ctxR.textAlign = 'center'; ctxR.fillText('FRENTE 90°', cx, 9);
+  ctxR.textAlign = 'left';
+
+  // ecos
+  Object.keys(radarData).forEach(k => {
+    const deg = parseFloat(k), dist = radarData[k];
+    if (deg < SERVO_MIN || deg > SERVO_MAX || dist >= MAX_DIST) return;
+    const [px, py] = radarXY(deg, Math.min(dist / MAX_DIST, 1), cx, cy, r);
+    const crit = dist < 40.0;
+    ctxR.shadowColor = crit ? '#ff0040' : '#00ff88'; ctxR.shadowBlur = crit ? 8 : 4;
+    ctxR.fillStyle = crit ? '#ff0040' : '#00ff88';
+    ctxR.beginPath(); ctxR.arc(px, py, crit ? 4.5 : 3.5, 0, 2 * Math.PI); ctxR.fill();
+    ctxR.shadowBlur = 0;
+  });
+
+  // haz actual
+  const [bx, by] = radarXY(curAngle, 1, cx, cy, r);
+  ctxR.strokeStyle = '#00ff88'; ctxR.lineWidth = 2; ctxR.shadowColor = '#00ff88'; ctxR.shadowBlur = 6;
+  ctxR.beginPath(); ctxR.moveTo(cx, cy); ctxR.lineTo(bx, by); ctxR.stroke();
+  ctxR.shadowBlur = 0; ctxR.lineWidth = 1;
+  // robot
+  ctxR.fillStyle = '#00f3ff'; ctxR.fillRect(cx - 6, cy - 2, 12, 8);
+
+  if (torretaSonar) torretaSonar.rotation.y = (curAngle - SERVO_CENTRO) * Math.PI / 180;
+}
+dibujarRadar();
+
+// ---------- WEBSERIAL / BLUETOOTH ----------
+let port=null, reading=false;
+async function sendChar(c){
+  if(!port) return;
+  try{ const w=port.writable.getWriter(); await w.write(new TextEncoder().encode(c)); w.releaseLock(); }catch(e){}
+}
+document.querySelectorAll('.ctrl-btn').forEach(b => { b.onclick = () => sendChar(b.dataset.c); });
+document.addEventListener('keydown', e => {
+  if(!port || e.repeat) return; 
+  const c = e.key.toUpperCase(); 
+  if('WASDXIUGHKQLZ'.includes(c)) sendChar(c); // L y Z agregadas
+});
+
+$('btn').onclick=async()=>{
+  if(port){
+    reading=false; 
+    try{ await port.close(); }catch(e){} 
+    port=null; 
+    $('btn').textContent='CONECTAR BLUETOOTH (9600)'; 
+    return;
+  }
+  if(!('serial' in navigator)){
+    alert('WebSerial no está soportado en este navegador. Usá Google Chrome o Microsoft Edge.');
+    return;
+  }
+  try{ 
+    port = await navigator.serial.requestPort(); 
+    await port.open({baudRate: 9600}); 
+    $('btn').textContent='DESCONECTAR'; 
+    reading=true; 
+    readLoop();
+  }catch(e){
+    console.error(e);
+    alert('No se seleccionó ningún dispositivo o no se pudo abrir la conexión serie.'); 
+    port=null;
+  }
+};
+
+async function readLoop(){
+  const dec=new TextDecoderStream(); 
+  port.readable.pipeTo(dec.writable); 
+  const r=dec.readable.getReader(); 
+  let buf='';
+  try{
+    while(reading){
+      const {value, done}=await r.read(); 
+      if(done) break;
+      buf += value; 
+      const lines = buf.split('\n'); 
+      buf = lines.pop();
+      for(const ln of lines) parseLine(ln.trim());
+    }
+  }catch(e){} finally{ try{ r.releaseLock(); }catch(e){} }
+}
+
+const ESTADOS = {M:'MANUAL', G:'GRABANDO', R:'REPITIENDO', U:'PATRULLA RADAR', Q:'CALIBRANDO GIRO'};
+
+function parseLine(ln){
+  if(!ln) return;
+  
+  // NUEVO: Sensores
+  if(ln.startsWith('S,')){
+    const p = ln.slice(2).split(',');
+    if(p.length === 8 || p.length === 9){
+      actualizarSensores(p);
+      if(p.length === 9) alarmaGas(parseInt(p[8], 10), parseInt(p[0], 10));
+    }
+    return;
+  }
+
+  if(ln.startsWith('#')){
+    const mGas = ln.match(/^# GAS (\d),(\d+)/);
+    if(mGas) alarmaGas(parseInt(mGas[1], 10), parseInt(mGas[2], 10));
+    const mOk = ln.match(/^# OK (\d+)/);
+    if(mOk) okCount = parseInt(mOk[1], 10);
+    if(ln.startsWith('# ERR PROG')) errProg = true;
+    const mEsc = ln.match(/^# ESCALA ([\d.]+)/);
+    if(mEsc){
+      const cal = !/SIN CAL/.test(ln);
+      $('chkEsc').checked = !cal;
+      $('escInfo').textContent = cal ? 'giróscopo calibrado: ' + mEsc[1] : 'giróscopo SIN calibrar (usá ⟳ Q)';
+      dibujarProg();
+    }
+    logLinea(ln); return;
+  }
+  if(ln.startsWith('R,')){
+    const p = ln.slice(2).split(',');
+    if(p.length === 2){
+      curAngle = parseFloat(p[0]);
+      radarData[p[0]] = parseFloat(p[1]);
+      dibujarRadar();
+      hazSonar(parseFloat(p[1]));
+    }
+    return;
+  }
+  if(ln.startsWith('E,')){
+    const r = leerLineaE(ln, segs);
+    if(r === 'perdido') logLinea('# ⚠ El Bluetooth perdió un tramo de la grabación: conviene grabar de nuevo.');
+    if(r) { dibujarSegs(); dibujarProg(); }
+    return;
+  }
+  if(!ln.startsWith('T,')) return;
+  const p = ln.slice(2).split(',');
+  if(p.length === 6){
+    tP = parseFloat(p[0]); tR = parseFloat(p[1]); tY = parseFloat(p[2]);
+    $('val-p').textContent = tP.toFixed(1) + '°'; $('val-r').textContent = tR.toFixed(1) + '°'; $('val-y').textContent = tY.toFixed(1) + '°';
+    $('val-vi').textContent = p[3]; $('val-vd').textContent = p[4];
+    $('val-st').textContent = ESTADOS[p[5]] || p[5];
+  }
+}
+
+// NUEVA FUNCION: Actualiza el panel de sensores
+function actualizarSensores(p){
+  const mq = parseInt(p[0]);
+  const temp = parseFloat(p[1]);
+  const hum = parseFloat(p[2]);
+  const pir = p[3] === '1';
+  const r = p[4] === '1';
+  const g = p[5] === '1';
+  const b = p[6] === '1';
+  const buzz = p[7] === '1';
+
+  $('val-mq').textContent = mq;
+  const pct = Math.min(100, Math.max(0, (mq / 1023) * 100));
+  $('bar-mq').style.width = pct + '%';
+  $('bar-mq').style.background = mq >= GAS_UMBRAL[3] ? '#ff1030' : mq >= GAS_UMBRAL[2] ? '#ff8a00' : mq >= GAS_UMBRAL[1] ? '#ffd400' : '#00ff88';
+
+  $('val-temp').textContent = temp.toFixed(1) + '°C';
+  $('val-hum').textContent = hum.toFixed(0) + '%';
+
+  $('val-pir').textContent = pir ? 'MOT' : 'NO';
+  $('val-pir').style.color = pir ? '#ff0040' : '#00d4ff';
+
+  ledModelo(r, g, b);
+  const led = $('led-rgb');
+  if (!r && !g && !b) led.style.background = '#111';
+  else led.style.background = `rgb(${r?255:0}, ${g?255:0}, ${b?255:0})`;
+  led.style.boxShadow = (r||g||b) ? `0 0 10px rgb(${r?255:0}, ${g?255:0}, ${b?255:0})` : 'none';
+
+  $('val-buzz').textContent = buzz ? 'ON' : 'OFF';
+  $('val-buzz').style.color = buzz ? '#ff9900' : '#00d4ff';
+}
+
+// ---------- ALARMA DE GAS ----------
+// Los niveles los decide el robot (mismos umbrales que el firmware: 350 / 500 / 650).
+const GAS_UMBRAL = [0, 350, 500, 650];
+let nivelGasWeb = 0, sirenaSilenciada = false, audioCtx = null, sirenaOsc = null, sirenaLfo = null;
+function sirenaPC(on){
+  if(on && !sirenaSilenciada && !sirenaOsc){
+    try{
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const g = audioCtx.createGain(); g.gain.value = 0.06; g.connect(audioCtx.destination);
+      sirenaOsc = audioCtx.createOscillator(); sirenaOsc.type = 'sawtooth'; sirenaOsc.frequency.value = 850;
+      sirenaLfo = audioCtx.createOscillator(); sirenaLfo.frequency.value = 2.2;
+      const lg = audioCtx.createGain(); lg.gain.value = 300; sirenaLfo.connect(lg); lg.connect(sirenaOsc.frequency);
+      sirenaOsc.connect(g); sirenaOsc.start(); sirenaLfo.start();
+    }catch(e){}
+  }
+  if(!on && sirenaOsc){ try{ sirenaOsc.stop(); sirenaLfo.stop(); }catch(e){} sirenaOsc = sirenaLfo = null; }
+}
+function alarmaGas(nivel, valor){
+  if(nivel !== nivelGasWeb){
+    if(nivel > nivelGasWeb) logLinea(`# ⚠ GAS nivel ${['NORMAL','MEDIO','ALTO','EXTREMO'][nivel]} (${valor})`);
+    if(nivel < 3) sirenaSilenciada = false;
+  }
+  nivelGasWeb = nivel;
+  $('gasAviso').hidden = nivel !== 1;
+  $('gasAvisoVal').textContent = valor;
+  const g = $('gasGrande');
+  g.hidden = nivel < 2;
+  g.className = nivel === 3 ? 'extremo' : (nivel === 2 ? 'alto' : '');
+  $('gasTitulo').textContent = nivel === 3 ? 'PELIGRO · GAS EXTREMO' : 'ALERTA DE GAS · NIVEL ALTO';
+  $('gasTexto').textContent = nivel === 3
+    ? `Aire: ${valor} (umbral ${GAS_UMBRAL[3]}). El buzzer del robot está sonando. Ventilá el lugar y alejate.`
+    : `Aire: ${valor} (umbral ${GAS_UMBRAL[2]}). Concentración alta: revisá la zona.`;
+  $('bSilenciar').hidden = nivel !== 3;
+  sirenaPC(nivel === 3);
+}
+$('bSilenciar').onclick = () => { sirenaSilenciada = true; sirenaPC(false); };
+
+// ---------- LÓGICA DE MEMORIA ----------
+let segs = [];
+let okCount = 0, errProg = false;
+const MAX_SEG = 100;                                 // memoria EEPROM del robot V7.2
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const tipoSeg = s => (s.vi === 0 && s.vd === 0) ? 'P' : ((s.vi > 0) === (s.vd > 0) ? 'R' : 'G');
+const NOMBRE = {P:'PAUSA', R:'RECTO', G:'GIRO '};
+
+function logLinea(t){
+  const l = $('log'); l.textContent += t + '\n';
+  if(l.textContent.length > 3000) l.textContent = l.textContent.slice(-2000);
+  l.scrollTop = l.scrollHeight;
+}
+
+function dibujarSegs(){
+  $('lista').textContent = segs.length ? segs.map((s,i) =>
+    `${String(i+1).padStart(2,'0')} ${NOMBRE[tipoSeg(s)]} izq ${String(s.vi).padStart(4)} der ${String(s.vd).padStart(4)}  ${(s.ms/1000).toFixed(2)}s  ${s.yS.toFixed(1)}° → ${s.yE.toFixed(1)}°`
+  ).join('\n') : '(sin datos)';
+  $('lista').scrollTop = $('lista').scrollHeight;
+}
+
+function leerLineaE(ln, lista){
+  const p = ln.slice(2).split(',').map(Number);
+  if(!p.every(Number.isFinite)) return null;
+  let n = null;
+  if(p.length === 6) n = p.shift();
+  if(p.length !== 5) return null;
+  lista.push({vi:p[0], vd:p[1], ms:p[2], yS:p[3], yE:p[4], n});
+  if(n !== null && n !== lista.length - 1) { lista.perdidos = (lista.perdidos || 0) + 1; return 'perdido'; }
+  return 'ok';
+}
+const VEL_GIRO_WEB = 200;                           // V7.4: potencia de giro
+function compilarPrograma(segs, paso, autoEscala){
+  const tipo = s => (s.vi === 0 && s.vd === 0) ? 'P' : ((s.vi > 0) === (s.vd > 0) ? 'R' : 'G');
+  const info = {giros: 0, escala: 1, sentido: 1, unidos: 0};
+  let votos = 0;
+  for(const s of segs) if(tipo(s) === 'G' && Math.abs(s.yE - s.yS) > 10) votos += Math.sign(s.vi) * Math.sign(s.yE - s.yS);
+  info.sentido = votos >= 0 ? 1 : -1;
+  const it = [];
+  for(let i = 0; i < segs.length; ){
+    const s = segs[i], t = tipo(s);
+    if(t !== 'G'){ it.push({t, vi:s.vi, vd:s.vd, ms:s.ms, y0:s.yS, y1:s.yE}); i++; continue; }
+    let j = i, last = i, ms = 0, partes = 0;
+    while(j < segs.length && tipo(segs[j]) !== 'R'){ if(tipo(segs[j]) === 'G') last = j; j++; }
+    for(let k = i; k <= last; k++) if(tipo(segs[k]) === 'G'){ ms += segs[k].ms; partes++; }
+    const sig = segs[last + 1];
+    const y1 = sig ? (tipo(sig) === 'P' ? sig.yE : sig.yS) : segs[last].yE;
+    it.push({t:'G', ms, y0:s.yS, y1});
+    if(partes > 1) info.unidos += partes - 1;
+    let pausa = 0; for(let k = last + 1; k < j; k++) pausa += segs[k].ms;
+    if(pausa > 1500) it.push({t:'P', vi:0, vd:0, ms:pausa, y0:y1, y1});
+    i = j;
+  }
+  const out = [];
+  const giro = (desde, hasta, ms) => {
+    const sube = hasta >= desde ? 1 : -1, v = VEL_GIRO_WEB * sube * info.sentido;
+    out.push({vi:v, vd:-v, ms, yS:desde, yE:hasta}); info.giros++;
+  };
+  let rumbo = 0;
+  if(paso > 0){
+    let ideal = 0, num = 0, den = 0, maxI = 0;
+    for(const x of it){
+      if(x.t === 'G'){ x.g = Math.round((x.y1 - x.y0) / paso) * paso; ideal += x.g; x.ideal = ideal; }
+      else if(x.t === 'R'){ const h = (x.y0 + x.y1) / 2; num += h * ideal; den += ideal * ideal; maxI = Math.max(maxI, Math.abs(ideal)); }
+    }
+    const L = 22500;
+    if(autoEscala && den > 0){
+      const k = (num + L) / (den + L);
+      if(Math.abs(k - 1) > 0.003) info.escala = Math.min(1.05, Math.max(0.95, k));
+    }
+    for(const x of it){
+      if(x.t === 'G'){ if(x.g === 0) continue; const nuevo = x.ideal * info.escala; giro(rumbo, nuevo, x.ms); rumbo = nuevo; }
+      else out.push({vi:x.vi, vd:x.vd, ms:x.ms, yS:rumbo, yE:rumbo});
+    }
+  } else {
+    for(let i = 0; i < it.length; i++){
+      const x = it[i];
+      if(x.t === 'G'){
+        let k = i + 1; while(k < it.length && it[k].t === 'P') k++;
+        const obj = (k < it.length && it[k].t === 'R') ? it[k].y0 : x.y1;
+        if(Math.abs(obj - rumbo) < 1) continue;
+        giro(rumbo, obj, x.ms); rumbo = obj;
+      } else if(x.t === 'R'){ rumbo = x.y0; out.push({vi:x.vi, vd:x.vd, ms:x.ms, yS:rumbo, yE:rumbo}); }
+      else out.push({vi:0, vd:0, ms:x.ms, yS:rumbo, yE:rumbo});
+    }
+  }
+  for(const s of out) if(tipo(s) === 'P') s.ms = Math.min(1500, Math.max(400, s.ms));
+  return {prog: out, info};
+}
+const lineaP = s => `P,${s.vi},${s.vd},${Math.round(s.ms)},${s.yS.toFixed(1)},${s.yE.toFixed(1)}`;
+
+function opcionesCompilar(){ return [parseInt($('selPaso').value, 10), $('chkEsc').checked]; }
+function dibujarProg(){
+  if(!segs.length){ $('prog').textContent = '(se arma al grabar)'; return; }
+  const {prog, info} = compilarPrograma(segs, ...opcionesCompilar());
+  const nom = s => (s.vi === 0 && s.vd === 0) ? 'PAUSA' : ((s.vi > 0) === (s.vd > 0) ? (s.vi > 0 ? 'AVANZA' : 'RETRO ') : 'GIRA  ');
+  $('prog').textContent =
+    `${prog.length} tramos · ${info.giros} giros` + (info.unidos ? ` · ${info.unidos} toques unidos` : '') +
+    (info.escala !== 1 ? ` · escala ${info.escala.toFixed(3)}` : '') + '\n' +
+    prog.map((s, i) => `${String(i+1).padStart(2,'0')} ${nom(s)} ` + (nom(s) === 'GIRA  ' ? `a ${s.yE.toFixed(1)}°` :
+      nom(s) === 'PAUSA' ? `${(s.ms/1000).toFixed(2)}s` : `${(s.ms/1000).toFixed(2)}s rumbo ${s.yS.toFixed(1)}°`)).join('\n');
+}
+
+async function enviar(){
+  if(!port){ alert('Conectá el Bluetooth primero.'); return; }
+  if(!segs.length){ alert('No hay nada grabado.'); return; }
+  const {prog} = compilarPrograma(segs, ...opcionesCompilar());
+  if(prog.length > MAX_SEG){ alert('Son ' + prog.length + ' tramos y el robot guarda ' + MAX_SEG + '. Grabá algo más corto.'); return; }
+  logLinea('# Enviando ' + prog.length + ' tramos...');
+  okCount = 0; errProg = false;
+  await sendChar('C'); await sleep(150);
+  for(const s of prog){
+    await sendChar(lineaP(s) + '\n');
+    await sleep(120);
+  }
+  const t0 = Date.now();
+  while(okCount < prog.length && !errProg && Date.now() - t0 < 2000) await sleep(50);
+  if(okCount === prog.length && !errProg) logLinea('# ✔ Programa verificado: ' + okCount + ' tramos. Apretá REPETIR (I).');
+  else logLinea('# ⚠ El robot recibió ' + okCount + ' de ' + prog.length + ' tramos. Volvé a ENVIAR.');
+}
+
+$('bGrabar').onclick = () => { segs = []; dibujarSegs(); dibujarProg(); sendChar('G'); };
+$('bParar').onclick = () => sendChar('H');
+$('bPatrulla').onclick = () => sendChar('U');
+$('bRadarToggle').onclick = () => sendChar('K');
+$('bCalQ').onclick = () => sendChar('Q');
+$('bLed').onclick = () => sendChar('L');    // NUEVO
+$('bBuzz').onclick = () => sendChar('Z');   // NUEVO
+$('selPaso').onchange = dibujarProg; $('chkEsc').onchange = dibujarProg;
+$('bEnviar').onclick = enviar;
+
+$('bGuardar').onclick = () => {
+  if(!segs.length){ alert('No hay nada grabado.'); return; }
+  const json = JSON.stringify(segs);
+  try{ localStorage.setItem('argos_grabacion', json); }catch(e){}
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], {type:'application/json'}));
+  a.download = 'argos_memoria.json'; a.click(); URL.revokeObjectURL(a.href);
+  logLinea('# Guardado en navegador y archivo argos_memoria.json');
+};
+
+$('bCargar').onclick = () => {
+  try{
+    const j = localStorage.getItem('argos_grabacion');
+    if(!j){ alert('No hay nada guardado en este navegador.'); return; }
+    segs = JSON.parse(j); dibujarSegs(); dibujarProg(); logLinea('# Grabación cargada');
+  }catch(e){ alert('No se pudo cargar.'); }
+};
+
+$('bArchivo').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => { try{ segs = JSON.parse(r.result); dibujarSegs(); dibujarProg(); logLinea('# Archivo cargado'); }catch(x){ alert('Archivo inválido.'); } };
+  r.readAsText(f);
+};
+</script>
+</body>
+</html>
